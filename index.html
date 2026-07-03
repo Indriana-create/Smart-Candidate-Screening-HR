@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Candidate Screening HR - Recruitment Dashboard</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ================= CREDENTIALS ERROR OR SETTINGS REQUIRED BLOCKER ================= -->
+  <div id="setup-blocker" class="overlay hidden">
+    <div class="modal-card setup-card">
+      <div class="modal-header">
+        <div class="logo-area">
+          <div class="logo-icon-box">
+            <i data-lucide="shield-alert"></i>
+          </div>
+          <div>
+            <h3>Configuration Required</h3>
+            <p>Please enter your Supabase & n8n settings to proceed</p>
+          </div>
+        </div>
+      </div>
+      <form id="setup-blocker-form" class="modal-form">
+        <div class="form-group">
+          <label for="blocker-supabase-url">Supabase Project URL</label>
+          <input type="url" id="blocker-supabase-url" placeholder="https://your-project.supabase.co" required>
+        </div>
+        <div class="form-group">
+          <label for="blocker-supabase-anon-key">Supabase Anon Key</label>
+          <input type="password" id="blocker-supabase-anon-key" placeholder="eyJhbGciOiJIUzI1NiIsIn..." required>
+        </div>
+        <div class="form-group">
+          <label for="blocker-n8n-url">n8n Production Webhook URL</label>
+          <input type="url" id="blocker-n8n-url" placeholder="https://primary-production.n8n.webhook/..." required>
+          <span class="input-tip">This webhook triggers the AI CV screening workflow.</span>
+        </div>
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary btn-full">Save Configuration & Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= AUTH CONTAINER ================= -->
+  <div id="auth-container" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand-logo">
+          <div class="logo-circle">
+            <i data-lucide="cpu"></i>
+          </div>
+          <h1>Smart Candidate Screening</h1>
+        </div>
+        <p class="auth-subtitle">Recruiter Portal & Screening Engine</p>
+      </div>
+
+      <!-- Tab Selectors for Auth -->
+      <div class="auth-tabs">
+        <button type="button" id="tab-login-btn" class="auth-tab active">Sign In</button>
+        <button type="button" id="tab-signup-btn" class="auth-tab">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form">
+        <div class="auth-group">
+          <label for="login-email">Email Address</label>
+          <div class="input-wrapper">
+            <i data-lucide="mail"></i>
+            <input type="email" id="login-email" placeholder="hr@company.com" required autocomplete="username">
+          </div>
+        </div>
+        <div class="auth-group">
+          <label for="login-password">Password</label>
+          <div class="input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-submit-btn">
+          <span>Sign In</span>
+          <i data-lucide="arrow-right"></i>
+        </button>
+      </form>
+
+      <!-- Signup Form (Hidden initially) -->
+      <form id="signup-form" class="auth-form hidden">
+        <div class="auth-group">
+          <label for="signup-name">Full Name / Nickname</label>
+          <div class="input-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="signup-name" placeholder="e.g. Indri" required autocomplete="name">
+          </div>
+        </div>
+        <div class="auth-group">
+          <label for="signup-email">Email Address</label>
+          <div class="input-wrapper">
+            <i data-lucide="mail"></i>
+            <input type="email" id="signup-email" placeholder="hr@company.com" required autocomplete="username">
+          </div>
+        </div>
+        <div class="auth-group">
+          <label for="signup-password">Password</label>
+          <div class="input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="signup-password" placeholder="Min. 6 characters" required autocomplete="new-password">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full" id="signup-submit-btn">
+          <span>Create Account</span>
+          <i data-lucide="user-plus"></i>
+        </button>
+      </form>
+
+      <div class="auth-footer-note">
+        <p>Warning: Access is restricted to authorized HR administrators. All activities are logged.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APP CONTAINER ================= -->
+  <div id="app-container" class="app-layout hidden">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="logo-box">
+          <i data-lucide="sparkles"></i>
+        </div>
+        <div>
+          <h2>Smart Candidate Screening</h2>
+          <span class="sub-brand">HR PORTAL</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <ul>
+          <li>
+            <a href="#dashboard" class="nav-link active" data-tab="dashboard">
+              <i data-lucide="layout-dashboard"></i>
+              <span>Dashboard</span>
+            </a>
+          </li>
+          <li>
+            <a href="#jobs" class="nav-link" data-tab="jobs">
+              <i data-lucide="briefcase"></i>
+              <span>Job Openings</span>
+            </a>
+          </li>
+          <li>
+            <a href="#upload" class="nav-link" data-tab="upload">
+              <i data-lucide="user-plus"></i>
+              <span>Candidate Upload</span>
+            </a>
+          </li>
+          <li>
+            <a href="#results" class="nav-link" data-tab="results">
+              <i data-lucide="clipboard-list"></i>
+              <span>Screening Results</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-profile-widget">
+          <div class="avatar">
+            <i data-lucide="user"></i>
+          </div>
+          <div class="user-info">
+            <span class="user-email" id="sidebar-user-email">hr.admin@company.com</span>
+            <span class="user-role">HR Manager</span>
+          </div>
+        </div>
+        <div class="sidebar-footer-actions">
+          <button id="nav-settings-btn" class="footer-btn" title="Connection Settings">
+            <i data-lucide="settings"></i>
+          </button>
+          <button id="logout-btn" class="footer-btn logout" title="Sign Out">
+            <i data-lucide="log-out"></i>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Panel -->
+    <main class="main-content">
+      <!-- Content Header -->
+      <header class="app-header">
+        <div class="header-left">
+          <h1 id="page-title">Dashboard</h1>
+          <p id="page-subtitle" class="text-muted">Welcome back! Here is a summary of candidate screening activities.</p>
+        </div>
+        <div class="header-right">
+          <div class="date-widget">
+            <i data-lucide="calendar"></i>
+            <span id="current-date">July 1, 2026</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW: Dashboard -->
+      <div id="view-dashboard" class="content-view">
+        <!-- Summary Cards -->
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon-box blue">
+              <i data-lucide="briefcase"></i>
+            </div>
+            <div class="kpi-details">
+              <span class="kpi-title">Total Jobs</span>
+              <h3 class="kpi-value" id="kpi-total-jobs">-</h3>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon-box purple">
+              <i data-lucide="users"></i>
+            </div>
+            <div class="kpi-details">
+              <span class="kpi-title">Total Candidates</span>
+              <h3 class="kpi-value" id="kpi-total-candidates">-</h3>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon-box green">
+              <i data-lucide="check-circle-2"></i>
+            </div>
+            <div class="kpi-details">
+              <span class="kpi-title">Screened Candidates</span>
+              <h3 class="kpi-value" id="kpi-screened-candidates">-</h3>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon-box orange">
+              <i data-lucide="clock"></i>
+            </div>
+            <div class="kpi-details">
+              <span class="kpi-title">Pending HR Validation</span>
+              <h3 class="kpi-value" id="kpi-pending-validation">-</h3>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-icon-box teal">
+              <i data-lucide="award"></i>
+            </div>
+            <div class="kpi-details">
+              <span class="kpi-title">Avg. Match Score</span>
+              <h3 class="kpi-value" id="kpi-avg-score">-</h3>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Screening Table -->
+        <section class="section-card">
+          <div class="section-header">
+            <div>
+              <h3>Recent Screening Results</h3>
+              <p>The latest AI screenings and validation decisions</p>
+            </div>
+            <a href="#results" class="btn btn-outline btn-sm">View All Results</a>
+          </div>
+          
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Candidate Name</th>
+                  <th>Job Title</th>
+                  <th>Match Score</th>
+                  <th>AI Recommendation</th>
+                  <th>HR Decision</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="recent-screening-tbody">
+                <!-- Rows loaded dynamically -->
+                <tr>
+                  <td colspan="7" class="loading-state">
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW: Job Openings -->
+      <div id="view-jobs" class="content-view hidden">
+        <div class="actions-header">
+          <h3>Job Opportunities</h3>
+          <button id="open-create-job-btn" class="btn btn-primary">
+            <i data-lucide="plus"></i>
+            <span>Create Job Opening</span>
+          </button>
+        </div>
+
+        <!-- Grid of Job Openings -->
+        <div class="job-list-grid" id="jobs-list-container">
+          <!-- Loaded dynamically -->
+          <div class="loading-state card-full">
+            <div class="skeleton-card"></div>
+          </div>
+        </div>
+
+        <!-- Job Detail Flyout / Panel (Hidden by default) -->
+        <div id="job-detail-panel" class="detail-flyout hidden">
+          <div class="flyout-header">
+            <div class="header-left">
+              <button id="close-job-detail-btn" class="btn-icon">
+                <i data-lucide="arrow-left"></i>
+              </button>
+              <h3 id="flyout-job-title">Job Title</h3>
+            </div>
+            <div class="header-actions">
+              <button id="edit-job-btn" class="btn btn-outline btn-sm">
+                <i data-lucide="edit-3"></i> Edit Job
+              </button>
+            </div>
+          </div>
+          
+          <div class="flyout-content">
+            <div class="flyout-section">
+              <h4>Structured Job Requirements</h4>
+              <div class="structured-box" id="flyout-job-requirements">
+                <!-- Rendered structured data -->
+              </div>
+            </div>
+
+            <div class="flyout-section">
+              <h4>Scoring Rubric</h4>
+              <pre class="rubric-block" id="flyout-job-rubric">
+                <!-- Rubric raw contents -->
+              </pre>
+            </div>
+
+            <div class="flyout-section">
+              <div class="section-title-badge">
+                <h4>Candidates Applied for this Job</h4>
+                <span class="count-badge" id="flyout-candidate-count">0</span>
+              </div>
+              <div class="table-responsive select-job-candidates">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Candidate</th>
+                      <th>Email</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="flyout-candidates-tbody">
+                    <!-- Candidates loaded dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: Candidate Upload -->
+      <div id="view-upload" class="content-view hidden">
+        <div class="upload-container-grid">
+          <!-- Upload Form -->
+          <div class="section-card">
+            <div class="section-header border-bottom">
+              <h3>Upload Candidate CV</h3>
+              <p>Add candidate metadata and upload CV in PDF format</p>
+            </div>
+
+            <form id="upload-candidate-form" class="form-content">
+              <div class="form-group">
+                <label for="upload-job-select">Select Job Opening <span class="required">*</span></label>
+                <select id="upload-job-select" required>
+                  <option value="" disabled selected>Choose a job opening...</option>
+                </select>
+              </div>
+
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="upload-candidate-name">Candidate Name <span class="required">*</span></label>
+                  <input type="text" id="upload-candidate-name" placeholder="John Doe" required>
+                </div>
+                <div class="form-group">
+                  <label for="upload-candidate-email">Candidate Email <span class="required">*</span></label>
+                  <input type="email" id="upload-candidate-email" placeholder="john.doe@email.com" required>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>CV PDF Document <span class="required">*</span></label>
+                <div class="drop-zone" id="cv-drop-zone">
+                  <div class="drop-zone-icon">
+                    <i data-lucide="file-text"></i>
+                  </div>
+                  <p class="drop-zone-text">Drag & drop candidate CV PDF here, or <span>browse files</span></p>
+                  <p class="drop-zone-limit">Only PDF format accepted. Max file size: 5MB.</p>
+                  <input type="file" id="cv-file-input" accept="application/pdf" class="hidden" required>
+                </div>
+                <div id="selected-file-info" class="selected-file-badge hidden">
+                  <i data-lucide="paperclip"></i>
+                  <span id="file-name-span">candidate_cv.pdf</span>
+                  <button type="button" id="remove-file-btn" title="Remove file"><i data-lucide="x"></i></button>
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button type="submit" class="btn btn-primary" id="upload-submit-btn">
+                  <i data-lucide="upload-cloud"></i>
+                  <span>Upload & Save Candidate</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Post-Upload Status Panel -->
+          <div class="section-card secondary-card flex-column align-center justify-center text-center hidden" id="upload-success-panel">
+            <div class="success-icon-badge">
+              <i data-lucide="check"></i>
+            </div>
+            <h3>Candidate Registered!</h3>
+            <p class="text-secondary p-max-width">Candidate candidate metadata has been saved, and the CV PDF is uploaded securely to Supabase Storage.</p>
+            
+            <div class="candidate-summary-badge">
+              <h4 id="success-cand-name">Candidate Name</h4>
+              <p id="success-cand-email">candidate@email.com</p>
+              <span class="badge badge-uploaded">uploaded</span>
+            </div>
+
+            <div class="screening-trigger-area">
+              <button id="trigger-ai-screening-btn" class="btn btn-primary btn-lg btn-glow">
+                <i data-lucide="zap"></i>
+                <span>Start AI Screening</span>
+              </button>
+              <div id="screening-workflow-status" class="workflow-status hidden">
+                <div class="spinner"></div>
+                <span id="workflow-status-text">Screening initialized...</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: AI Screening Detail -->
+      <div id="view-detail" class="content-view hidden">
+        <div class="back-nav-row">
+          <button id="back-to-results-btn" class="btn btn-outline btn-sm">
+            <i data-lucide="arrow-left"></i>
+            <span>Back to Candidates</span>
+          </button>
+        </div>
+
+        <div class="detail-split-grid">
+          <!-- Left Column: AI Screening Report -->
+          <div class="detail-report-pane">
+            <!-- Candidate Profile Card -->
+            <div class="profile-summary-card">
+              <div class="profile-header-info">
+                <div class="user-avatar-placeholder">
+                  <i data-lucide="user"></i>
+                </div>
+                <div class="meta-texts">
+                  <h2 id="detail-candidate-name">Candidate Name</h2>
+                  <p id="detail-candidate-email">candidate.email@domain.com</p>
+                  <div class="badge-row">
+                    <span class="badge" id="detail-candidate-status">Status</span>
+                    <a href="#" id="detail-cv-link" target="_blank" class="cv-link-btn">
+                      <i data-lucide="external-link"></i> View CV PDF
+                    </a>
+                  </div>
+                </div>
+              </div>
+              <div class="job-applied-meta">
+                <i data-lucide="briefcase"></i>
+                <div>
+                  <span class="meta-label">Position Applied</span>
+                  <h4 id="detail-job-title">Job Title Position</h4>
+                </div>
+              </div>
+            </div>
+
+            <!-- Warning Callout -->
+            <div class="callout warning-callout">
+              <div class="callout-icon">
+                <i data-lucide="alert-triangle"></i>
+              </div>
+              <div class="callout-content">
+                <h5>Important Screening Notice</h5>
+                <p>AI is only a screening assistant. The matching score, key gaps, and interview prompts are simulated assessment outputs. The final hiring decision and validation must be verified and submitted manually by an authorized HR Officer.</p>
+              </div>
+            </div>
+
+            <!-- AI Results Section -->
+            <div class="section-card hidden" id="detail-ai-results-card">
+              <div class="section-header border-bottom">
+                <div>
+                  <h3>AI Screened Analysis</h3>
+                  <span class="timestamp" id="detail-screening-time">Screened on --/--/----</span>
+                </div>
+                <button id="re-screen-btn" class="btn btn-outline btn-sm">
+                  <i data-lucide="refresh-cw"></i> Re-screen Candidate
+                </button>
+              </div>
+
+              <div class="score-breakdown-row">
+                <div class="score-circle-box">
+                  <div class="circular-progress" id="detail-score-circle" data-progress="0">
+                    <div class="inner-value"><span id="detail-score-percent">0</span>%</div>
+                  </div>
+                  <span class="score-label">Match Index</span>
+                </div>
+                <div class="score-recommendation-box">
+                  <span class="rec-label">AI recommendation</span>
+                  <h3 id="detail-ai-recommendation">Recommendation text here</h3>
+                  <p class="experience-summary-text" id="detail-ai-summary">
+                    Experience summary loading...
+                  </p>
+                </div>
+              </div>
+
+              <!-- Detailed Lists -->
+              <div class="detail-breakdown-grid">
+                <div class="breakdown-block">
+                  <h4><i data-lucide="check-circle" class="text-success"></i> Skills Identified</h4>
+                  <div class="tag-container" id="detail-skills-tags">
+                    <!-- Loaded dynamically -->
+                  </div>
+                </div>
+
+                <div class="breakdown-block">
+                  <h4><i data-lucide="x-circle" class="text-danger"></i> Missing Gaps / Weaknesses</h4>
+                  <ul class="bullet-list" id="detail-gaps-list">
+                    <!-- Loaded dynamically -->
+                  </ul>
+                </div>
+              </div>
+
+              <div class="breakdown-block margin-top-lg">
+                <h4><i data-lucide="help-circle" class="text-accent"></i> Suggested Interview Questions</h4>
+                <ol class="ordered-list" id="detail-questions-list">
+                  <!-- Loaded dynamically -->
+                </ol>
+              </div>
+
+              <div class="breakdown-block margin-top-lg border-top pt-md">
+                <div class="flex-row gap-md justify-between">
+                  <div class="risk-section flex-1">
+                    <h5 class="text-danger flex-row align-center gap-xs"><i data-lucide="shield-alert"></i> Risks & Red Flags</h5>
+                    <p id="detail-risk-notes" class="text-secondary italic">No risks identified</p>
+                  </div>
+                  <div class="notes-section flex-1 border-left pl-md">
+                    <h5 class="flex-row align-center gap-xs"><i data-lucide="sticky-note"></i> Internal AI Annotations</h5>
+                    <p id="detail-ai-notes" class="text-secondary italic">No additional internal notes</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loader for AI screening results -->
+            <div class="section-card text-center justify-center align-center padding-xl" id="detail-loading-card">
+              <div class="spinner lg"></div>
+              <h4 class="margin-top-md">Loading AI analysis...</h4>
+              <p class="text-muted">Fetching latest screening records from the database</p>
+              <div class="margin-top-lg">
+                <button id="force-re-screen-btn" class="btn btn-outline btn-sm">
+                  <i data-lucide="refresh-cw"></i> Force Re-trigger Screening
+                </button>
+              </div>
+            </div>
+
+            <!-- Empty / Not Screened State -->
+            <div class="section-card text-center justify-center align-center padding-xl hidden" id="detail-not-screened-card">
+              <div class="empty-icon-box">
+                <i data-lucide="cpu"></i>
+              </div>
+              <h4 class="margin-top-md">Not Screened Yet</h4>
+              <p class="text-muted p-max-width margin-bottom-md">This candidate has not been processed through the AI CV Screening pipeline yet. Start screening by clicking the button below.</p>
+              
+              <div id="trigger-detail-screening-area">
+                <button id="trigger-detail-screening-btn" class="btn btn-primary">
+                  <i data-lucide="zap"></i> Start AI Screening Workflow
+                </button>
+                <div id="detail-screening-workflow-status" class="workflow-status hidden margin-top-md">
+                  <div class="spinner"></div>
+                  <span id="detail-workflow-status-text">Connecting to n8n pipeline...</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: HR Validation Decision -->
+          <div class="detail-validation-pane">
+            <div class="section-card sticky-card">
+              <div class="section-header border-bottom">
+                <h3>HR Validation Decision</h3>
+                <p>Submit final validation decision and update status</p>
+              </div>
+
+              <form id="hr-validation-form" class="form-content">
+                <div class="form-group">
+                  <label>Final Decision <span class="required">*</span></label>
+                  <div class="decision-radio-grid">
+                    <label class="decision-radio-card approve">
+                      <input type="radio" name="hr_decision" value="Approve for Interview" required>
+                      <span class="radio-indicator"></span>
+                      <span class="radio-label-group">
+                        <span class="title">Approve</span>
+                        <span class="desc">Invite for interview</span>
+                      </span>
+                    </label>
+
+                    <label class="decision-radio-card backup">
+                      <input type="radio" name="hr_decision" value="Backup Candidate">
+                      <span class="radio-indicator"></span>
+                      <span class="radio-label-group">
+                        <span class="title">Backup</span>
+                        <span class="desc">Keep in pipeline</span>
+                      </span>
+                    </label>
+
+                    <label class="decision-radio-card reject">
+                      <input type="radio" name="hr_decision" value="Reject">
+                      <span class="radio-indicator"></span>
+                      <span class="radio-label-group">
+                        <span class="title">Reject</span>
+                        <span class="desc">Decline candidate</span>
+                      </span>
+                    </label>
+
+                    <label class="decision-radio-card manual">
+                      <input type="radio" name="hr_decision" value="Need Manual Review">
+                      <span class="radio-indicator"></span>
+                      <span class="radio-label-group">
+                        <span class="title">Manual Review</span>
+                        <span class="desc">Requires escalation</span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="validation-note">Validation Note / Feedback <span class="required">*</span></label>
+                  <textarea id="validation-note" rows="5" placeholder="Specify details regarding matching score, skill gaps, or rationale for hiring decision..." required></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full" id="validation-submit-btn">
+                  <i data-lucide="check-square"></i>
+                  <span>Submit Validation Decision</span>
+                </button>
+              </form>
+
+              <!-- Display saved HR validation details if already validated -->
+              <div id="validated-result-box" class="validated-badge-box hidden">
+                <div class="badge-success-glow">
+                  <i data-lucide="shield-check"></i>
+                  <div>
+                    <h5>Validation Finalized</h5>
+                    <p class="validation-meta" id="validation-meta-text">By HR on --/--/----</p>
+                  </div>
+                </div>
+                <div class="validation-note-saved">
+                  <h6>HR Decision: <span id="saved-hr-decision">Approve</span></h6>
+                  <p id="saved-validation-note">Validation note details...</p>
+                </div>
+                <button type="button" id="edit-validation-btn" class="btn btn-outline btn-sm btn-full margin-top-md">
+                  <i data-lucide="edit-2"></i> Update Validation Decision
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW: Screening Results -->
+      <div id="view-results" class="content-view hidden">
+        <!-- Filter Bar -->
+        <section class="filter-bar section-card">
+          <div class="filter-row">
+            <!-- Job Opening Filter -->
+            <div class="filter-group flex-1">
+              <label for="filter-job">Job Opening</label>
+              <select id="filter-job">
+                <option value="all">All Jobs</option>
+              </select>
+            </div>
+            
+            <!-- Match Score Filter -->
+            <div class="filter-group flex-1">
+              <label for="filter-score-range">Min Match Score: <span id="score-val">0</span>%</label>
+              <input type="range" id="filter-score-range" min="0" max="100" value="0" class="slider-range">
+            </div>
+
+            <!-- Recommendation Filter -->
+            <div class="filter-group width-sm">
+              <label for="filter-recommendation">AI Recommendation</label>
+              <select id="filter-recommendation">
+                <option value="all">All Recommendations</option>
+                <option value="Highly Recommended">Highly Recommended</option>
+                <option value="Recommended">Recommended</option>
+                <option value="Consider with Gaps">Consider with Gaps</option>
+                <option value="Not Recommended">Not Recommended</option>
+              </select>
+            </div>
+
+            <!-- HR Decision Filter -->
+            <div class="filter-group width-sm">
+              <label for="filter-decision">HR Decision</label>
+              <select id="filter-decision">
+                <option value="all">All Decisions</option>
+                <option value="Approve for Interview">Approved</option>
+                <option value="Backup Candidate">Backup</option>
+                <option value="Reject">Rejected</option>
+                <option value="Need Manual Review">Manual Review</option>
+                <option value="pending">Pending Validation</option>
+              </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="filter-group width-xs">
+              <label for="filter-status">Status</label>
+              <select id="filter-status">
+                <option value="all">All Statuses</option>
+                <option value="uploaded">Uploaded</option>
+                <option value="processing">Processing</option>
+                <option value="screened">Screened</option>
+                <option value="approved_interview">Approved for Interview</option>
+                <option value="backup">Backup</option>
+                <option value="rejected">Rejected</option>
+                <option value="manual_review">Manual Review</option>
+              </select>
+            </div>
+
+            <div class="filter-actions flex-align-end">
+              <button id="reset-filters-btn" class="btn btn-outline" title="Reset Filters">
+                <i data-lucide="refresh-cw"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Screening Results Table -->
+        <section class="section-card">
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Candidate</th>
+                  <th>Job Position</th>
+                  <th>Match Score</th>
+                  <th>Key Skill Match</th>
+                  <th>Gaps</th>
+                  <th>AI Recommendation</th>
+                  <th>HR Decision</th>
+                  <th>Status</th>
+                  <th>Created At</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="results-table-tbody">
+                <!-- Loaded dynamically -->
+                <tr>
+                  <td colspan="10" class="loading-state">
+                    <div class="skeleton-row"></div>
+                    <div class="skeleton-row"></div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= MODALS ================= -->
+
+  <!-- Modal: Connection Settings -->
+  <div id="settings-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Connection Settings</h3>
+        <button id="close-settings-modal" class="btn-icon">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="settings-form" class="modal-form">
+        <div class="form-group">
+          <label for="settings-supabase-url">Supabase Project URL</label>
+          <input type="url" id="settings-supabase-url" placeholder="https://your-project.supabase.co" required>
+        </div>
+        <div class="form-group">
+          <label for="settings-supabase-anon-key">Supabase Anon Key</label>
+          <input type="password" id="settings-supabase-anon-key" placeholder="eyJhbGciOiJIUzI1NiIsIn..." required>
+        </div>
+        <div class="form-group">
+          <label for="settings-n8n-url">n8n Production Webhook URL</label>
+          <input type="url" id="settings-n8n-url" placeholder="https://primary-production.n8n.webhook/..." required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-settings-btn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Create Job Opening -->
+  <div id="create-job-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="job-modal-title">Create Job Opening</h3>
+        <button id="close-create-job-modal" class="btn-icon">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <form id="create-job-form" class="modal-form">
+        <input type="hidden" id="edit-job-id">
+        
+        <div class="form-group">
+          <label for="job-title-input">Job Title <span class="required">*</span></label>
+          <input type="text" id="job-title-input" placeholder="e.g. Senior Software Engineer" required>
+        </div>
+
+        <div class="form-group">
+          <label for="job-description-input">Job Description / Requirements <span class="required">*</span></label>
+          <textarea id="job-description-input" rows="4" placeholder="Specify roles, responsibilities, and qualifications..." required></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="job-skills-required">Required Skills <span class="required">*</span></label>
+            <input type="text" id="job-skills-required" placeholder="e.g. React, Node.js, PostgreSQL (comma-separated)" required>
+          </div>
+          <div class="form-group">
+            <label for="job-skills-nice">Nice-to-Have Skills</label>
+            <input type="text" id="job-skills-nice" placeholder="e.g. AWS, Docker, CI/CD (comma-separated)">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="job-rubric-input">Scoring Rubric <span class="required">*</span></label>
+          <textarea id="job-rubric-input" rows="4" placeholder="Define how matching scores are computed... E.g.
+- Education: 20%
+- Experience: 40%
+- Skills match: 45%" required></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancel-create-job-btn" class="btn btn-outline">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="save-job-submit-btn">Create Job</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notification Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Custom JavaScript -->
+  <script src="app.js"></script>
+</body>
+</html>
